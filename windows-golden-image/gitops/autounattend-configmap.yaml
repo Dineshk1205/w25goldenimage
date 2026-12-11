@@ -127,6 +127,23 @@ data:
     # Rename cached unattend.xml to avoid it is picked up by sysprep
     mv C:\Windows\Panther\unattend.xml C:\Windows\Panther\unattend.install.xml
 
+    # Script that removes a recovery partition sitting after C: (if any) and extends C: to the full disk.
+    # It runs once now on the golden image, and again automatically on the first boot of every cloned VM.
+    $extend = @'
+    reagentc /disable
+    $c = Get-Partition -DriveLetter C
+    $rp = (Get-Partition -DiskNumber $c.DiskNumber | Where-Object { $_.Type -eq 'Recovery' -and $_.Offset -gt $c.Offset }).PartitionNumber
+    foreach ($n in $rp) { "select disk $($c.DiskNumber)`r`nselect partition $n`r`ndelete partition override`r`nexit" | diskpart }
+    Update-HostStorageCache
+    $max = (Get-PartitionSupportedSize -DriveLetter C).SizeMax
+    if ($max -gt (Get-Partition -DriveLetter C).Size) { Resize-Partition -DriveLetter C -Size $max }
+    reagentc /enable
+    '@
+    New-Item -ItemType Directory -Force -Path C:\Windows\Setup\Scripts | Out-Null
+    Set-Content -Path C:\Windows\Setup\Scripts\extend-c.ps1 -Value $extend -Encoding ASCII
+    Set-Content -Path C:\Windows\Setup\Scripts\SetupComplete.cmd -Encoding ASCII -Value 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Windows\Setup\Scripts\extend-c.ps1 > C:\Windows\Setup\Scripts\extend-c.log 2>&1'
+    & C:\Windows\Setup\Scripts\extend-c.ps1
+
     # Eject CD, to avoid that the unattend.xml on the CD is picked up by sysprep
     (New-Object -COMObject Shell.Application).NameSpace(17).ParseName("F:").InvokeVerb("Eject")
 kind: ConfigMap
