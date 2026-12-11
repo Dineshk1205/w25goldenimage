@@ -18,7 +18,7 @@ spec:
     - name: isoDVName
       value: win2k25-iso
     - name: baseDvName
-      value: win2k25-2026-12b
+      value: win2k25-2026-12c
     - name: baseDvNamespace
       value: win-images
   pipelineRef:
